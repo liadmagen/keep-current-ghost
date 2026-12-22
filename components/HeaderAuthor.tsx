@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import { CmsImage as Image } from '@components/CmsImage'
 
 import { SiteNav } from '@components/SiteNav'
 import { HeaderBackground } from '@components/HeaderBackground'
@@ -40,6 +40,7 @@ export const HeaderAuthor = ({ settings, author }: HeaderAuthorProps) => {
                   src={profileImg.url}
                   alt={author.name || ''}
                   layout="responsive"
+                  sizes="128px"
                   quality={nextImages.quality}
                   {...profileImg.dimensions}
                 />

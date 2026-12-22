@@ -1,4 +1,4 @@
-import cheerio from 'cheerio'
+import * as cheerio from 'cheerio'
 import RSS from 'rss'
 
 import { GhostPostOrPage, GhostPostsOrPages, GhostSettings } from "@lib/ghost"
@@ -32,7 +32,8 @@ export const generateRSSFeed = ({ posts, settings }: FeedProps) => {
 
   feedItems.forEach(item => feed.item(item))
 
-  return feed.xml({ indent: false })
+  // Control characters pasted into an article would make the whole feed invalid XML
+  return feed.xml({ indent: false }).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '')
 }
 
 interface ItemProps {

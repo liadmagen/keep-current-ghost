@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import { CmsImage as Image } from '@components/CmsImage'
 import Link from 'next/link'
 
 import { SiteNav } from '@components/SiteNav'

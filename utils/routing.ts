@@ -38,3 +38,9 @@ export const resolveUrl = ({ cmsUrl, collectionPath = `/`, slug, url }: ResolveU
   const dirUrl = url.replace(cmsUrl, '/').replace('//', '/')
   return resolvePath(dirUrl)
 }
+
+// Ghost slugs only consist of these characters
+export const isValidSlug = (slug: string) => /^[a-z0-9_-]+$/i.test(slug)
+
+// Cached 404s expire sooner, in case the slug gets published later
+export const notFoundRevalidateSeconds = 60 * 60

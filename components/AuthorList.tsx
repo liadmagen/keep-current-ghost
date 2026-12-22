@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import { CmsImage as Image } from '@components/CmsImage'
 import Link from 'next/link'
 
 import { resolveUrl } from '@utils/routing'
@@ -41,7 +41,7 @@ export const AuthorList = ({ settings, authors, isPost }: AuthorListProps) => {
                           className="author-profile-image"
                           src={profileImg.url}
                           alt={author_name}
-                          layout="responsive"
+                          layout="responsive" sizes="64px"
                           quality={nextImages.quality}
                           {...profileImg.dimensions}
                         />
@@ -79,7 +79,7 @@ export const AuthorList = ({ settings, authors, isPost }: AuthorListProps) => {
                 <Link href={url} legacyBehavior>
                   {profileImg && nextImages.feature ? (
                     <a className={`${(isPost && `author`) || `static`}-avatar`} aria-label={author.name}>
-                      <Image src={profileImg.url} alt={author_name} layout="responsive" quality={nextImages.quality} {...profileImg.dimensions} />
+                      <Image src={profileImg.url} alt={author_name} layout="responsive" sizes="64px" quality={nextImages.quality} {...profileImg.dimensions} />
                     </a>
                   ) : author.profile_image ? (
                     <a className={`${(isPost && `author`) || `static`}-avatar`} aria-label={author.name}>

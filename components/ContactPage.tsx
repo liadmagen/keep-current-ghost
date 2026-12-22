@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import { CmsImage as Image } from '@components/CmsImage'
 
 import DefaultErrorPage from 'next/error'
 import Head from 'next/head'

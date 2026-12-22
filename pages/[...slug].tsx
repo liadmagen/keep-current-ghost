@@ -5,8 +5,8 @@ import { Page } from '@components/Page'
 
 import { getPostsByTag, getTagBySlug, GhostPostOrPage, GhostPostsOrPages, GhostSettings } from '@lib/ghost'
 
-import { getPostBySlug, getPageBySlug, getAllPosts, getAllPages, getAllSettings, getAllPostSlugs } from '@lib/ghost'
-import { resolveUrl } from '@utils/routing'
+import { getPostBySlug, getPostCardBySlug, getPageBySlug, getAllPosts, getAllPages, getAllSettings, getAllPostSlugs } from '@lib/ghost'
+import { resolveUrl, isValidSlug, notFoundRevalidateSeconds } from '@utils/routing'
 import { collections } from '@lib/collections'
 
 import { customPage } from '@appConfig'
@@ -63,7 +63,8 @@ export default PostOrPageIndex
 
 export const getStaticProps: GetStaticProps = async ({ params }) => {
   if (!(params && params.slug && Array.isArray(params.slug))) throw Error('getStaticProps: wrong parameters.')
-  const [slug] = params.slug.reverse()
+  const slug = params.slug[params.slug.length - 1]
+  if (!isValidSlug(slug)) return { notFound: true } // bots looking for *.php and the like
 
   const settings = await getAllSettings()
 
@@ -77,7 +78,7 @@ export const getStaticProps: GetStaticProps = async ({ params }) => {
     page = await getPageBySlug(slug)
   } else if (post?.primary_tag) {
     const primaryTag = await getTagBySlug(post?.primary_tag.slug)
-    post.primary_tag = primaryTag
+    if (primaryTag) post.primary_tag = primaryTag
   }
 
   // Add custom contact page
@@ -97,7 +98,16 @@ export const getStaticProps: GetStaticProps = async ({ params }) => {
   if (!post && !page && !isContactPage) {
     return {
       notFound: true,
+      ...(processEnv.isr.enable && { revalidate: notFoundRevalidateSeconds }),
     }
+  }
+
+  // Only the canonical path gets a cached page, not every /any/prefix/slug
+  const node = post || page || contactPage
+  const collectionPath = post ? collections.getCollectionByNode(post) : undefined
+  const canonicalPath = resolveUrl({ cmsUrl: settings.url, collectionPath, slug, url: node?.url })
+  if (`/${params.slug.join('/')}/` !== canonicalPath) {
+    return { redirect: { destination: canonicalPath, permanent: false } }
   }
 
   let previewPosts: GhostPostsOrPages | never[] = []
@@ -115,8 +125,8 @@ export const getStaticProps: GetStaticProps = async ({ params }) => {
     const prevSlug = index > 0 ? postSlugs[index - 1] : null
     const nextSlug = index < postSlugs.length - 1 ? postSlugs[index + 1] : null
 
-    prevPost = (prevSlug && (await getPostBySlug(prevSlug))) || null
-    nextPost = (nextSlug && (await getPostBySlug(nextSlug))) || null
+    prevPost = (prevSlug && (await getPostCardBySlug(prevSlug))) || null
+    nextPost = (nextSlug && (await getPostCardBySlug(nextSlug))) || null
   }
 
   const siteUrl = settings.processEnv.siteUrl
@@ -140,7 +150,7 @@ export const getStaticProps: GetStaticProps = async ({ params }) => {
         bodyClass: BodyClass({ isPost, page: contactPage || page || undefined, tags }),
       },
     },
-    ...(processEnv.isr.enable && { revalidate: 1 }), // re-generate at most once every second
+    ...(processEnv.isr.enable && { revalidate: processEnv.isr.revalidateSeconds }),
   }
 }
 

@@ -66,6 +66,7 @@ export interface ProcessEnvProps {
     enable: boolean
     maxNumberOfPosts: number
     maxNumberOfPages: number
+    revalidateSeconds: number
   }
 }
 
@@ -103,5 +104,6 @@ export const processEnv: ProcessEnvProps = {
     enable: resolveBool(process.env.JAMIFY_NEXT_ISR, appConfig.isr),
     maxNumberOfPosts: resolveNumber(process.env.JAMIFY_NEXT_ISR_MAX_NUMBER_POSTS, appConfig.maxNumberOfPosts),
     maxNumberOfPages: resolveNumber(process.env.JAMIFY_NEXT_ISR_MAX_NUMBER_PAGES, appConfig.maxNumberOfPages),
+    revalidateSeconds: resolveNumber(process.env.JAMIFY_NEXT_ISR_REVALIDATE, appConfig.revalidateSeconds),
   },
 }

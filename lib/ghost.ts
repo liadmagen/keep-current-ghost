@@ -56,7 +56,7 @@ export interface GhostAuthors extends BrowseResults<GhostAuthor> {}
 const api = ghostAPIUrl ? new GhostContentAPI({
   url: ghostAPIUrl,
   key: ghostAPIKey,
-  version: 'v6.3.1',
+  version: 'v6.0',
 }) : null
 const hasApi = !!api
 
@@ -82,6 +82,51 @@ const excludePostOrPageBySlug = () => {
 }
 
 // helpers
+
+/**
+ * Failed CMS requests must throw in production: a failed regeneration makes
+ * Next.js keep serving the last good page, whereas returning empty data would
+ * get an empty page cached until the next revalidation.
+ * In development the site can still be started without a reachable CMS.
+ */
+const fallbackInDev = <T>(name: string, err: unknown, fallback: T): T => {
+  if (process.env.NODE_ENV === 'production') throw err
+  console.warn(`${name}: failed to fetch from Ghost API, using defaults.`, err)
+  return fallback
+}
+
+const emptyList = <T>() => Object.assign([], { meta: { pagination: { page: 1, limit: 0, pages: 0, total: 0 } } }) as unknown as T
+
+const isNotFound = (err: any) => err?.response?.status === 404
+
+/**
+ * Ghost 6 caps `limit` at 100 (also for `limit: 'all'`), so follow the pagination.
+ */
+async function browseAll<T>(browse: (options: Params) => Promise<BrowseResults<T>>, options: Params): Promise<BrowseResults<T>> {
+  const first = await browse(options)
+  if (options.limit !== 'all') return first
+
+  const results: T[] = [...first]
+  for (let next = first.meta.pagination.next; next; ) {
+    const page = await browse({ ...options, page: next })
+    results.push(...page)
+    next = page.meta.pagination.next
+  }
+  return Object.assign(results, { meta: first.meta })
+}
+
+/**
+ * Post cards never show the article body. Dropping it keeps list pages (and
+ * therefore the data written to the ISR cache) small.
+ */
+const withoutContent = <T extends PostOrPage>(posts: BrowseResults<T>): BrowseResults<T> => {
+  const results = posts.map((post) => {
+    const { html, ...card } = post
+    return card as T
+  })
+  return Object.assign(results, { meta: posts.meta })
+}
+
 export const createNextImage = async (url?: string | null): Promise<NextImage | undefined> => {
   if (!url) return undefined
   const normalizedUrl = await normalizedImageUrl(url)
@@ -135,83 +180,77 @@ export async function getAllSettings(): Promise<GhostSettings> {
     }
     return result
   } catch (err) {
-    // If the Ghost CMS is unreachable (e.g. offline dev), return minimal defaults
-    console.warn('getAllSettings: failed to fetch settings from Ghost API, using defaults.', err)
-    return {
+    return fallbackInDev('getAllSettings', err, {
       processEnv,
       title: 'Site',
       description: '',
       url: processEnv.siteUrl || '',
-    } as unknown as GhostSettings
+    } as unknown as GhostSettings)
   }
 }
 
 export async function getAllTags(): Promise<GhostTags> {
   try {
     if (!hasApi) throw new Error('Ghost API not configured')
-    const tags = await api!.tags.browse(tagAndAuthorFetchOptions)
+    const tags = await browseAll<Tag>((o) => api!.tags.browse(o), tagAndAuthorFetchOptions)
     return await createNextFeatureImages(tags)
   } catch (err) {
-    console.warn('getAllTags: failed to fetch tags from Ghost API, returning empty list.', err)
-    return Object.assign([], { meta: { pagination: { page: 1, limit: 0, pages: 0, total: 0 } } }) as unknown as GhostTags
+    return fallbackInDev('getAllTags', err, emptyList<GhostTags>())
   }
 }
 
 export async function getAllAuthors() {
   try {
     if (!hasApi) throw new Error('Ghost API not configured')
-    const authors = await api!.authors.browse(tagAndAuthorFetchOptions)
+    const authors = await browseAll<Author>((o) => api!.authors.browse(o), tagAndAuthorFetchOptions)
     return await createNextProfileImages(authors)
   } catch (err) {
-    console.warn('getAllAuthors: failed to fetch authors from Ghost API, returning empty list.', err)
-    return Object.assign([], { meta: { pagination: { page: 1, limit: 0, pages: 0, total: 0 } } }) as unknown as GhostAuthors
+    return fallbackInDev('getAllAuthors', err, emptyList<GhostAuthors>())
   }
 }
 
-export async function getAllPosts(props?: { limit: number }): Promise<GhostPostsOrPages> {
+export async function getAllPosts(props?: { limit?: number; includeContent?: boolean }): Promise<GhostPostsOrPages> {
+  const { limit, includeContent } = props || {}
   try {
     if (!hasApi) throw new Error('Ghost API not configured')
-    const posts = await api!.posts.browse({
+    const posts = await browseAll<PostOrPage>((o) => api!.posts.browse(o), {
       ...postAndPageFetchOptions,
       filter: excludePostOrPageBySlug(),
-      ...(props && { ...props }),
+      ...(limit && { limit }),
     })
-    const results = await createNextProfileImagesFromPosts(posts)
+    const results = await createNextProfileImagesFromPosts(includeContent ? posts : withoutContent(posts))
     return await createNextFeatureImages(results)
   } catch (err) {
-    console.warn('getAllPosts: failed to fetch posts from Ghost API, returning empty list.', err)
-    return Object.assign([], { meta: { pagination: { page: 1, limit: 0, pages: 0, total: 0 } } }) as unknown as GhostPostsOrPages
+    return fallbackInDev('getAllPosts', err, emptyList<GhostPostsOrPages>())
   }
 }
 
 export async function getAllPostSlugs(): Promise<string[]> {
   try {
     if (!hasApi) throw new Error('Ghost API not configured')
-    const posts = await api!.posts.browse(postAndPageSlugOptions)
+    const posts = await browseAll<PostOrPage>((o) => api!.posts.browse(o), postAndPageSlugOptions)
     return posts.map((p) => p.slug)
   } catch (err) {
-    console.warn('getAllPostSlugs: failed to fetch post slugs from Ghost API, returning empty list.', err)
-    return []
+    return fallbackInDev('getAllPostSlugs', err, [])
   }
 }
 
 export async function getAllPages(props?: { limit: number }): Promise<GhostPostsOrPages> {
   try {
     if (!hasApi) throw new Error('Ghost API not configured')
-    const pages = await api!.pages.browse({
+    const pages = await browseAll<PostOrPage>((o) => api!.pages.browse(o), {
       ...postAndPageFetchOptions,
       filter: excludePostOrPageBySlug(),
       ...(props && { ...props }),
     })
     return await createNextFeatureImages(pages)
   } catch (err) {
-    console.warn('getAllPages: failed to fetch pages from Ghost API, returning empty list.', err)
-    return Object.assign([], { meta: { pagination: { page: 1, limit: 0, pages: 0, total: 0 } } }) as unknown as GhostPostsOrPages
+    return fallbackInDev('getAllPages', err, emptyList<GhostPostsOrPages>())
   }
 }
 
 // specific data by slug
-export async function getTagBySlug(slug: string): Promise<Tag> {
+export async function getTagBySlug(slug: string): Promise<Tag | null> {
   try {
     if (!hasApi) throw new Error('Ghost API not configured')
     return await api!.tags.read({
@@ -219,11 +258,11 @@ export async function getTagBySlug(slug: string): Promise<Tag> {
       slug,
     })
   } catch (err) {
-    console.warn(`getTagBySlug: failed to fetch tag ${slug} from Ghost API. Returning empty tag.`, err)
-    return {} as unknown as Tag
+    if (isNotFound(err)) return null
+    return fallbackInDev('getTagBySlug', err, null)
   }
 }
-export async function getAuthorBySlug(slug: string): Promise<GhostAuthor> {
+export async function getAuthorBySlug(slug: string): Promise<GhostAuthor | null> {
   try {
     if (!hasApi) throw new Error('Ghost API not configured')
     const author = await api!.authors.read({
@@ -237,15 +276,15 @@ export async function getAuthorBySlug(slug: string): Promise<GhostAuthor> {
     }
     return result
   } catch (err) {
-    console.warn(`getAuthorBySlug: failed to fetch author ${slug} from Ghost API. Returning empty author.`, err)
-    return {} as unknown as GhostAuthor
+    if (isNotFound(err)) return null
+    return fallbackInDev('getAuthorBySlug', err, null)
   }
 }
 
 export async function getPostBySlug(slug: string): Promise<GhostPostOrPage | null> {
   let result: GhostPostOrPage
   try {
-    if (!hasApi) return null
+    if (!hasApi) return fallbackInDev('getPostOrPage', new Error('Ghost API not configured'), null)
     const post = await api.posts.read({
       ...postAndPageFetchOptions,
       slug,
@@ -256,16 +295,32 @@ export async function getPostBySlug(slug: string): Promise<GhostPostOrPage | nul
     const { url } = await getAllSettings()
     result = await normalizePost(post, (url && urlParse(url)) || undefined)
   } catch (error: any) {
-    if (error?.response?.status !== 404) throw new Error(error)
+    if (!isNotFound(error)) throw error
     return null
   }
   return result
 }
 
+/**
+ * Everything a post card needs, without the article body
+ */
+export async function getPostCardBySlug(slug: string): Promise<GhostPostOrPage | null> {
+  try {
+    if (!hasApi) throw new Error('Ghost API not configured')
+    const { html, ...post } = await api!.posts.read({ ...postAndPageFetchOptions, slug })
+    const featureImage = await createNextImage(post.feature_image)
+    const authors = await createNextProfileImagesFromAuthors(post.authors)
+    return { ...post, ...(authors && { authors }), ...(featureImage && { featureImage }) }
+  } catch (err) {
+    if (isNotFound(err)) return null
+    return fallbackInDev('getPostCardBySlug', err, null)
+  }
+}
+
 export async function getPageBySlug(slug: string): Promise<GhostPostOrPage | null> {
   let result: GhostPostOrPage
   try {
-    if (!hasApi) return null
+    if (!hasApi) return fallbackInDev('getPostOrPage', new Error('Ghost API not configured'), null)
     const page = await api.pages.read({
       ...postAndPageFetchOptions,
       slug,
@@ -277,7 +332,7 @@ export async function getPageBySlug(slug: string): Promise<GhostPostOrPage | nul
     const { url } = await getAllSettings()
     result = await normalizePost(page, (url && urlParse(url)) || undefined)
   } catch (error: any) {
-    if (error?.response?.status !== 404) throw new Error(error)
+    if (!isNotFound(error)) throw error
     return null
   }
   return result
@@ -287,14 +342,13 @@ export async function getPageBySlug(slug: string): Promise<GhostPostOrPage | nul
 export async function getPostsByAuthor(slug: string): Promise<GhostPostsOrPages> {
   try {
     if (!hasApi) throw new Error('Ghost API not configured')
-    const posts = await api!.posts.browse({
+    const posts = await browseAll<PostOrPage>((o) => api!.posts.browse(o), {
       ...postAndPageFetchOptions,
       filter: `authors.slug:${slug}`,
     })
-    return await createNextFeatureImages(posts)
+    return await createNextFeatureImages(withoutContent(posts))
   } catch (err) {
-    console.warn(`getPostsByAuthor: failed to fetch posts for author ${slug}, returning empty list.`, err)
-    return Object.assign([], { meta: { pagination: { page: 1, limit: 0, pages: 0, total: 0 } } }) as unknown as GhostPostsOrPages
+    return fallbackInDev('getPostsByAuthor', err, emptyList<GhostPostsOrPages>())
   }
 }
 
@@ -302,15 +356,14 @@ export async function getPostsByTag(slug: string, limit?: number, excludeId?: st
   const exclude = (excludeId && `+id:-${excludeId}`) || ``
   try {
     if (!hasApi) throw new Error('Ghost API not configured')
-    const posts = await api!.posts.browse({
+    const posts = await browseAll<PostOrPage>((o) => api!.posts.browse(o), {
       ...postAndPageFetchOptions,
       ...(limit && { limit: `${limit}` }),
       filter: `tags.slug:${slug}${exclude}`,
     })
-    return await createNextFeatureImages(posts)
+    return await createNextFeatureImages(withoutContent(posts))
   } catch (err) {
-    console.warn(`getPostsByTag: failed to fetch posts for tag ${slug}, returning empty list.`, err)
-    return Object.assign([], { meta: { pagination: { page: 1, limit: 0, pages: 0, total: 0 } } }) as unknown as GhostPostsOrPages
+    return fallbackInDev('getPostsByTag', err, emptyList<GhostPostsOrPages>())
   }
 }
 

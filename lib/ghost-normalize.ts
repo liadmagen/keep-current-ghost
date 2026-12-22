@@ -51,7 +51,9 @@ export const normalizePost = async (post: PostOrPage, cmsUrl: UrlWithStringQuery
 const withRewriteGhostLinks = (cmsUrl: UrlWithStringQuery, basePath = '/') => (htmlAst: Node) => {
   visit(htmlAst, (node: any) => {
     if (!node || node.tagName !== 'a') return
-    const href = new URL(((node.properties as any) || {}).href)
+    const rawHref = ((node.properties as any) || {}).href
+    if (!rawHref || !URL.canParse(rawHref)) return // relative links and anchors
+    const href = new URL(rawHref)
     if (href.protocol === cmsUrl.protocol && href.host === cmsUrl.host) {
       ;(node.properties as any).href = basePath + href.pathname?.substring(1)
     }
@@ -149,10 +151,6 @@ const rewriteInlineImages = async (htmlAst: Node) => {
 
   visit(htmlAst, (node: any, _index: number, parent: Parent | undefined) => {
     if (!node || node.tagName !== 'img') return
-    if (nextImages.inline) {
-      node.tagName = `Image`
-    }
-
     const { src } = (node.properties as any) || {}
     node.imageDimensions = imageDimensions(src)
     nodes.push({ node, parent })
@@ -162,14 +160,15 @@ const rewriteInlineImages = async (htmlAst: Node) => {
 
   nodes.forEach(({ node, parent }, i) => {
     ;(node as any).imageDimensions = dimensions[i]
-    if (dimensions[i] === null) return
+    if (dimensions[i] === null) return // next/image needs dimensions, keep a plain img tag
+    if (nextImages.inline) (node as any).tagName = `Image`
     const { width, height } = dimensions[i] as Dimensions
     const aspectRatio = width / height
     const flex = `flex: ${aspectRatio} 1 0`
-    if (parent) {
-      let parentStyle = (((parent as any).properties as NodeProperties) || {}).style || []
-      if (typeof parentStyle === 'string') parentStyle = [parentStyle]
-      ;((parent as any).properties as NodeProperties).style = [...parentStyle, flex]
+    if ((parent as any)?.properties) {
+      const properties = (parent as any).properties as NodeProperties
+      const parentStyle = properties.style ? [properties.style].flat() : []
+      properties.style = [...parentStyle, flex].join('; ')
     }
   })
 

@@ -8,7 +8,7 @@ import { PostView } from '@components/PostView'
 import { SEO } from '@meta/seo'
 
 import { getTagBySlug, getAllTags, getAllSettings, getPostsByTag, GhostSettings, GhostPostOrPage, GhostPostsOrPages } from '@lib/ghost'
-import { resolveUrl } from '@utils/routing'
+import { resolveUrl, isValidSlug, notFoundRevalidateSeconds } from '@utils/routing'
 import { ISeoImage, seoImage } from '@meta/seoImage'
 import { processEnv } from '@lib/processEnv'
 
@@ -57,9 +57,12 @@ export default TagIndex
 
 export const getStaticProps: GetStaticProps = async ({ params }) => {
   if (!(params && params.slug && Array.isArray(params.slug))) throw Error('getStaticProps: wrong parameters.')
-  const [slug] = params.slug.reverse()
+  const [slug] = params.slug
+  if (params.slug.length !== 1 || !isValidSlug(slug)) return { notFound: true }
 
   const tag = await getTagBySlug(slug)
+  if (!tag) return { notFound: true, ...(processEnv.isr.enable && { revalidate: notFoundRevalidateSeconds }) }
+
   const posts = await getPostsByTag(slug)
   const settings = await getAllSettings()
 
@@ -73,7 +76,7 @@ export const getStaticProps: GetStaticProps = async ({ params }) => {
         bodyClass: BodyClass({ tags: [tag] }),
       },
     },
-    ...(processEnv.isr.enable && { revalidate: 1 }), // re-generate at most once every second
+    ...(processEnv.isr.enable && { revalidate: processEnv.isr.revalidateSeconds }),
   }
 }
 
@@ -86,6 +89,6 @@ export const getStaticPaths: GetStaticPaths = async () => {
 
   return {
     paths,
-    fallback: processEnv.isr.enable,
+    fallback: processEnv.isr.enable && 'blocking',
   }
 }

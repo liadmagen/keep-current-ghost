@@ -5,7 +5,7 @@ import { Layout } from '@components/Layout'
 import { PostView } from '@components/PostView'
 import { HeaderAuthor } from '@components/HeaderAuthor'
 
-import { resolveUrl } from '@utils/routing'
+import { resolveUrl, isValidSlug, notFoundRevalidateSeconds } from '@utils/routing'
 import { SEO, authorSameAs } from '@meta/seo'
 
 import { getAuthorBySlug, getAllAuthors, getAllSettings, getPostsByAuthor, GhostSettings, GhostPostOrPage, GhostPostsOrPages, GhostAuthor } from '@lib/ghost'
@@ -58,9 +58,12 @@ export default AuthorIndex
 
 export const getStaticProps: GetStaticProps = async ({ params }) => {
   if (!(params && params.slug && Array.isArray(params.slug))) throw Error('getStaticProps: wrong parameters.')
-  const [slug] = params.slug.reverse()
+  const [slug] = params.slug
+  if (params.slug.length !== 1 || !isValidSlug(slug)) return { notFound: true }
 
   const author = await getAuthorBySlug(slug)
+  if (!author) return { notFound: true, ...(processEnv.isr.enable && { revalidate: notFoundRevalidateSeconds }) }
+
   const posts = await getPostsByAuthor(slug)
   const settings = await getAllSettings()
 
@@ -79,7 +82,7 @@ export const getStaticProps: GetStaticProps = async ({ params }) => {
         bodyClass: BodyClass({ author }),
       },
     },
-    ...(processEnv.isr.enable && { revalidate: 1 }), // re-generate at most once every second
+    ...(processEnv.isr.enable && { revalidate: processEnv.isr.revalidateSeconds }),
   }
 }
 
@@ -92,6 +95,6 @@ export const getStaticPaths: GetStaticPaths = async () => {
 
   return {
     paths,
-    fallback: processEnv.isr.enable,
+    fallback: processEnv.isr.enable && 'blocking',
   }
 }

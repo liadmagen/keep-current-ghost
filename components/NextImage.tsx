@@ -1,5 +1,5 @@
-import Image from 'next/image'
-import { ComponentPropsWithNode } from 'rehype-react'
+import { CmsImage as Image } from '@components/CmsImage'
+import { ComponentPropsWithNode } from '@components/RenderContent'
 import { Dimensions } from '@lib/images'
 
 interface PropertyProps {

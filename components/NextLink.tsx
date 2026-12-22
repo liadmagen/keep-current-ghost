@@ -1,8 +1,7 @@
 import Link from 'next/link'
-import { ComponentPropsWithNode } from 'rehype-react'
 import { Node } from 'unist'
 
-import { RenderContent } from '@components/RenderContent'
+import { RenderContent, ComponentPropsWithNode } from '@components/RenderContent'
 
 interface PropertyProps {
   href?: string

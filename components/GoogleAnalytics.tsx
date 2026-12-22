@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import Head from 'next/head'
 import CookieConsent, { getCookieConsentValue } from 'react-cookie-consent'
 import { GA_TRACKING_ID } from '../lib/gtag'
 import Script from 'next/script'
@@ -18,16 +17,14 @@ export const GoogleAnalytics = () => {
   return (
     <>
       {/* enable analytics script only for production */}
-      <Head>
-        {concent === 'true' && (<Script src={gaURL} />)}
-        {concent === 'true' && (<Script dangerouslySetInnerHTML={{ __html: `
+        {concent === 'true' && (<Script id="gtag" src={gaURL} />)}
+        {concent === 'true' && (<Script id="gtag-init" dangerouslySetInnerHTML={{ __html: `
         window.dataLayer = window.dataLayer || [];
         function gtag(){dataLayer.push(arguments);}
         gtag('js', new Date());
 
         gtag('config', '${GA_TRACKING_ID}');
         ` }}/>)}
-      </Head>
 
       <CookieConsent
         overlay={true}

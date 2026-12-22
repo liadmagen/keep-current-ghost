@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import { CmsImage as Image } from '@components/CmsImage'
 
 import { HeaderPage } from '@components/HeaderPage'
 import { Layout } from '@components/Layout'

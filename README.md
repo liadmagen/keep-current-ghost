@@ -236,6 +236,19 @@ This project is not affiliated with [NextJS](https://nextjs.org/) or [Ghost](htt
 
 &nbsp;
 
+# Caching
+
+Pages are cached and re-generated at most once a day (`revalidateSeconds` in `appConfig.ts`, or the `JAMIFY_NEXT_ISR_REVALIDATE` environment variable). If Ghost can't be reached, the last good version of a page stays online.
+
+To publish changes immediately, let Ghost call the revalidation webhook:
+
+1. Set the environment variable `JAMIFY_REVALIDATE_TOKEN` to a long random string and redeploy.
+2. In Ghost Admin, go to _Settings → Integrations → Add custom integration_ and add webhooks for the events _Post published_, _Published post updated_, _Post unpublished_ (and the same for pages) with the target URL `https://<your-site>/api/v1/revalidate?secret=<token>`.
+
+Only images hosted on the storage configured in `imageConfig.js` are optimized. Images from other hosts are served as they are.
+
+&nbsp;
+
 # Copyright & License
 
 Copyright (c) 2020 styxlab - Released under the [MIT license](LICENSE).

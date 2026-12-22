@@ -56,25 +56,23 @@ export const OverlayProvider = ({ children }: OverlayProviderProps): ReactElemen
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>, cmsUrl: string = '') => {
     event.preventDefault()
-    const postURL = `${cmsUrl}/members/api/send-magic-link/`
-
-    const values = {
-      email,
-      emailType: `subscribe`,
-      labels: [],
-    }
+    const membersApi = `${cmsUrl}/members/api`
 
     try {
-      fetch(postURL, {
+      // Ghost uses this token to tell signups from bots
+      const tokenResponse = await fetch(`${membersApi}/integrity-token/`)
+      const integrityToken = tokenResponse.ok ? await tokenResponse.text() : undefined
+
+      const response = await fetch(`${membersApi}/send-magic-link/`, {
         method: `POST`,
         mode: `cors`,
         headers: { 'Content-Type': `application/json` },
-        body: JSON.stringify(values),
+        body: JSON.stringify({ email, emailType: `subscribe`, labels: [], integrityToken }),
       })
+      setMessage(response.ok ? `success` : `error`)
     } catch {
       setMessage(`error`)
     }
-    setMessage(`success`)
   }
 
   useEffect(() => {

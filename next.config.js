@@ -1,3 +1,4 @@
+const { optimizedImages } = require('./imageConfig')
 const withBundleAnalyzer = require('@next/bundle-analyzer')({
   enabled: process.env.ANALYZE === 'true',
 })
@@ -5,31 +6,19 @@ const withBundleAnalyzer = require('@next/bundle-analyzer')({
 module.exports = withBundleAnalyzer({
   ...(process.env.NETLIFY === 'true' && { target: 'serverless' }),
   images: {
-    deviceSizes: [320, 500, 680, 1040, 2080, 2048, 3120],
+    // Every width of every image is a separate, metered transformation on Vercel
+    deviceSizes: [500, 680, 1040, 2080],
+    imageSizes: [64, 128, 320],
+    qualities: [75],
+    // Ghost gives changed images a new url, so optimized images can be kept for 31 days
+    minimumCacheTTL: 60 * 60 * 24 * 31,
     remotePatterns: [
-      { protocol: 'http', hostname: 'localhost' },
-      { protocol: 'https', hostname: 'digitalpress.fra1.cdn.digitaloceanspaces.com' },
-      { protocol: 'https', hostname: 'vitals.vercel-insights.com' },
-      { protocol: 'https', hostname: 'images.unsplash.com' },
-      { protocol: 'https', hostname: 'adapterhub.ml' },
-      { protocol: 'https', hostname: 'pair-code.github.io' },
-      { protocol: 'https', hostname: 'layout-parser.github.io' },
-      { protocol: 'https', hostname: 'avatars.githubusercontent.com' },
-      { protocol: 'https', hostname: 'losttapesofthe27club.com' },
-      { protocol: 'https', hostname: 'miro.medium.com' },
-      { protocol: 'https', hostname: 'static.gotsby.org' },
-      { protocol: 'https', hostname: 'static.ghost.org' },
-      { protocol: 'https', hostname: 'www.gatsbyjs.org' },
-      { protocol: 'https', hostname: 'cdn.commento.io' },
-      { protocol: 'https', hostname: 'gatsby.ghost.io' },
-      { protocol: 'https', hostname: 'ghost.org' },
-      { protocol: 'https', hostname: 'repository-images.githubusercontent.com' },
-      { protocol: 'https', hostname: 'www.gravatar.com' },
-      { protocol: 'https', hostname: 'github.githubassets.com' },
-      { protocol: 'https', hostname: 'drive.google.com' },
-      { protocol: 'https', hostname: 'lh3.googleusercontent.com' },
-      { protocol: 'https', hostname: 'lh6.googleusercontent.com' },
-      { protocol: 'https', hostname: 'rmkcdn.successfactors.com'}
+      {
+        protocol: optimizedImages.protocol,
+        hostname: optimizedImages.hostname,
+        pathname: `${optimizedImages.pathPrefix}**`,
+        search: '',
+      },
     ],
   },
   reactStrictMode: true,

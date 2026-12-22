@@ -1,4 +1,4 @@
-import Image from 'next/image'
+import { CmsImage as Image } from '@components/CmsImage'
 import Link from 'next/link'
 
 import { Navigation } from '@components/Navigation'
@@ -65,11 +65,11 @@ export const SiteNav = ({ settings, className, postTitle }: SiteNavProps) => {
             {siteLogo && nextImages.feature ? (
                 <div
                   style={{
-                    height: '${targetHeight}px',
+                    height: `${targetHeight}px`,
                     width: `${calcSiteLogoWidth(siteLogo, targetHeight)}px`,
                   }}
                 >
-                  <Image className="site-nav-logo" src={siteLogo.url} alt={title} layout="responsive" quality={nextImages.quality} {...siteLogo.dimensions} />
+                  <Image className="site-nav-logo" src={siteLogo.url} alt={title} layout="responsive" sizes="128px" quality={nextImages.quality} {...siteLogo.dimensions} />
                 </div>
             ) : site.logo ? (
                 <img src={site.logo} alt={title} />

@@ -14,7 +14,7 @@ export const overrideOS: boolean = true
 // Images
 export const nextFeatureImages: boolean = true
 export const nextInlineImages: boolean = true
-export const imageQuality: number = 80
+export const imageQuality: number = 75 // must be listed in images.qualities (next.config.js)
 export const sourceImages: boolean = false
 
 // RSS
@@ -52,3 +52,7 @@ export const customNavigation: NavItem[] = [{ label: 'Contact', url: '/contact' 
 export const isr: boolean = true
 export const maxNumberOfPosts: number = 20
 export const maxNumberOfPages: number = 20
+// Seconds before a cached page may be re-generated. Every re-generation costs a
+// function invocation and possibly ISR writes on Vercel, so keep this long and
+// use the /api/v1/revalidate webhook to publish changes immediately.
+export const revalidateSeconds: number = 60 * 60 * 24

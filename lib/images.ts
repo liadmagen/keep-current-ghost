@@ -23,7 +23,7 @@ const streamPipeline = promisify(require('stream').pipeline)
  *
  */
 
-const maxRetries = 50
+const maxAttempts = 3
 const read_timeout = 3000 // ms
 const response_timeout = 3000 // ms
 
@@ -34,48 +34,31 @@ export interface Dimensions {
 
 export const imageDimensions = async (url: string | undefined | null, noCache?: boolean): Promise<Dimensions | null> => {
   if (!url) return null
+  if (url.startsWith('//')) url = `https:${url}`
 
   const cacheKey = (!noCache && encodeURIComponent(url)) || null
   const cached = getCache<Dimensions>(cacheKey)
   if (cached) return cached
 
-  let width = 0
-  let height = 0
-
-  let hasError: boolean
-  let retry = 0
-
-  do {
+  let dimensions: Dimensions | null = null
+  for (let attempt = 1; attempt <= maxAttempts && !dimensions; attempt++) {
     try {
-      const { width: w, height: h } = await probe(url, {
-        read_timeout,
-        response_timeout,
-      })
-      width = w
-      height = h
-      hasError = false
+      const { width, height } = await probe(url, { read_timeout, response_timeout })
+      dimensions = { width, height }
     } catch (error: any) {
-      const { code } = error || {}
-
-      hasError = true
-      retry = retry + 1
-
-      if (code === 'ECONTENT') {
-        // no content: width + height = 0
-        hasError = false
+      // Dead or unsupported images won't get better by retrying. One broken
+      // image in an article must never fail the page or the whole build.
+      const permanent = error?.code === 'ECONTENT' || (error?.status >= 400 && error?.status < 500)
+      if (permanent || attempt === maxAttempts) {
+        console.warn(`images.ts: Could not determine image dimensions (${error?.message}) for url: ${url}`)
+        return null
       }
-      if (!['ECONNRESET', 'ECONTENT'].includes(code)) {
-        console.warn(`images.ts: Error while probing image with url: ${url}.`)
-          throw new Error(String(error))
-      }
-      //console.warn(`images.ts: Network error while probing image with url: ${url}.`)
     }
-  } while (hasError && retry < maxRetries)
-  if (hasError) throw new Error(`images.ts: Bad network connection. Failed image probe after ${maxRetries} retries for url: ${url}.`)
-  if (0 === width + height) return null
+  }
+  if (!dimensions || 0 === dimensions.width + dimensions.height) return null
 
-  setCache(cacheKey, { width, height })
-  return { width, height }
+  setCache(cacheKey, dimensions)
+  return dimensions
 }
 
 export const imageDimensionsFromFile = async (file: string, noCache?: boolean) => {

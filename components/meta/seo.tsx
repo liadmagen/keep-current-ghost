@@ -39,6 +39,7 @@ export const SEO = (props: SEOProps) => {
   const jsonLd = getJsonLd({ ...props, title, description, seoImage })
 
   return (
+    <>
     <Head>
       <title>{title}</title>
       <meta name="description" content={description} />
@@ -68,20 +69,16 @@ export const SEO = (props: SEOProps) => {
       {seoImage && <meta property="og:image" content={seoImage.url} />}
       {seoImage && <meta property="og:image:width" content={`${seoImage.dimensions.width}`} />}
       {seoImage && <meta property="og:image:height" content={`${seoImage.dimensions.height}`} />}
-      <Script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
 
-      <Script type="text/x-mathjax-config">
-        {`
-      MathJax.Hub.Config({ tex2jax: {inlineMath: [['$','$']]}}); 
-      `} 
-        // ['\\(','\\)']
-    </Script>
-      <Script
-        type="text/javascript"
-        async
-        src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.3/MathJax.js?config=TeX-MML-AM_CHTML"
-      ></Script>
+      <script
+        type="text/x-mathjax-config"
+        dangerouslySetInnerHTML={{ __html: `MathJax.Hub.Config({ tex2jax: {inlineMath: [['$','$']]}});` }}
+      />
     </Head>
+    {/* next/script does not work inside next/head */}
+    <Script id="mathjax" src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/2.7.3/MathJax.js?config=TeX-MML-AM_CHTML" />
+    </>
   )
 }
 
